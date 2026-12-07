@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\DataKoperasiController;
 use App\Http\Controllers\PengurusController;
 use App\Http\Controllers\AnggotaController;
 use App\Http\Controllers\LaporanController;
+use App\Http\Controllers\AkuntansiController;
 use App\Http\Controllers\Anggota\DashboardController as AnggotaDashboardController;
 use App\Http\Controllers\Anggota\PengajuanPembiayaanController;
 use App\Http\Controllers\FileDownloadController;
@@ -183,6 +184,8 @@ Route::prefix('pengurus')->name('pengurus.')->middleware(['auth', 'pengurus'])->
 
     // Manajemen Pembiayaan
     Route::get('/pembiayaan', [PengurusController::class, 'pembiayaanIndex'])->name('pembiayaan.index');
+    Route::get('/pembiayaan/export/excel', [PengurusController::class, 'pembiayaanExportExcel'])->name('pembiayaan.export.excel');
+    Route::get('/pembiayaan/export/pdf', [PengurusController::class, 'pembiayaanExportPdf'])->name('pembiayaan.export.pdf');
     Route::get('/pembiayaan/{id}', [PengurusController::class, 'pembiayaanShow'])->name('pembiayaan.show');
     Route::get('/pembiayaan/{id}/bayar/{angsuranId}', [PengurusController::class, 'pembiayaanBayar'])->name('pembiayaan.bayar');
     Route::post('/pembiayaan/{id}/bayar/{angsuranId}', [PengurusController::class, 'pembiayaanBayarStore'])->name('pembiayaan.bayar.store');
@@ -229,6 +232,28 @@ Route::prefix('pengurus')->name('pengurus.')->middleware(['auth', 'pengurus'])->
 
     // Generic export route - MUST be defined AFTER all specific export routes
     Route::get('/laporan/export/{type}', [LaporanController::class, 'export'])->name('laporan.export');
+
+    // ============================ AKUNTANSI ============================
+    Route::prefix('akuntansi')->name('akuntansi.')->group(function () {
+        // Bagan Akun (Chart of Account)
+        Route::get('/akun', [AkuntansiController::class, 'akunIndex'])->name('akun.index');
+        Route::get('/akun/create', [AkuntansiController::class, 'akunCreate'])->name('akun.create');
+        Route::post('/akun', [AkuntansiController::class, 'akunStore'])->name('akun.store');
+        Route::get('/akun/{id}/edit', [AkuntansiController::class, 'akunEdit'])->name('akun.edit');
+        Route::put('/akun/{id}', [AkuntansiController::class, 'akunUpdate'])->name('akun.update');
+        Route::post('/akun/{id}/toggle', [AkuntansiController::class, 'akunToggle'])->name('akun.toggle');
+        Route::delete('/akun/{id}', [AkuntansiController::class, 'akunDestroy'])->name('akun.destroy');
+
+        // Jurnal (Transaksi debit/kredit)
+        Route::get('/jurnal', [AkuntansiController::class, 'jurnalIndex'])->name('jurnal.index');
+        Route::get('/jurnal/create', [AkuntansiController::class, 'jurnalCreate'])->name('jurnal.create');
+        Route::post('/jurnal', [AkuntansiController::class, 'jurnalStore'])->name('jurnal.store');
+        Route::get('/jurnal/{id}', [AkuntansiController::class, 'jurnalShow'])->name('jurnal.show');
+        Route::delete('/jurnal/{id}', [AkuntansiController::class, 'jurnalDestroy'])->name('jurnal.destroy');
+
+        // Buku Besar
+        Route::get('/buku-besar', [AkuntansiController::class, 'bukuBesar'])->name('buku-besar');
+    });
 });
 
 // Anggota Routes (All authenticated users)

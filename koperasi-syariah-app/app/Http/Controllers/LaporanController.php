@@ -11,6 +11,7 @@ use App\Models\PengajuanPembiayaan;
 use App\Models\Angsuran;
 use App\Models\Transaksi;
 use App\Models\Koperasi;
+use App\Models\Akun;
 use App\Exports\SimpananPerAnggotaExport;
 use App\Exports\RekapSimpananExport;
 use App\Exports\PembiayaanPerAnggotaExport;
@@ -418,43 +419,141 @@ class LaporanController extends Controller
         $bulan = $request->get('bulan', now()->month);
         $tahun = $request->get('tahun', now()->year);
 
-        // Pendapatan - Margin dari pembiayaan yang dibayar
-        $marginReceived = Angsuran::whereMonth('tanggal_bayar', $bulan)
-            ->whereYear('tanggal_bayar', $tahun)
-            ->where('status', 'terbayar')
-            ->sum('jumlah_margin');
+        $dari = Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth()->format('Y-m-d');
+        $sampai = Carbon::createFromDate($tahun, $bulan, 1)->endOfMonth()->format('Y-m-d');
 
-        // Pendapatan lainnya (bisa ditambahkan nanti)
-        $otherIncome = 0;
+        $data = self::dataLabaRugi($dari, $sampai);
 
-        $totalPendapatan = $marginReceived + $otherIncome;
+        return view('pengurus.laporan.laba_rugi', array_merge($data, compact('bulan', 'tahun')));
+    }
 
-        // Beban operasional (contoh, bisa disesuaikan)
-        $bebanOperasional = 0; // Placeholder
-        $bebanAdministrasi = 0; // Placeholder
+    /**
+     * Hitung data laba rugi berbasis akun & jurnal untuk satu periode.
+     * Dipakai oleh tampilan, cetak, dan export.
+     */
+    public static function dataLabaRugi($dari, $sampai)
+    {
+        $pendapatanGroups = self::grupLabaRugi('pendapatan', $dari, $sampai);
+        $bebanGroups = self::grupLabaRugi('beban', $dari, $sampai);
 
-        $totalBeban = $bebanOperasional + $bebanAdministrasi;
+        $totalPendapatan = collect($pendapatanGroups)->sum('total');
+        $totalBeban = collect($bebanGroups)->sum('total');
+        $shu = $totalPendapatan - $totalBeban;
 
-        // SHU sebelum pajak
-        $shuSebelumPajak = $totalPendapatan - $totalBeban;
+        return compact('pendapatanGroups', 'bebanGroups', 'totalPendapatan', 'totalBeban', 'shu');
+    }
 
-        // Pajak (jika ada, untuk koperasi biasanya ada keringanan)
-        $pajak = $shuSebelumPajak * 0.05; // Contoh 5%
-        $shuSetelahPajak = $shuSebelumPajak - $pajak;
+    /**
+     * Kelompokkan akun pendapatan/beban berdasarkan sub kategori dengan nilai mutasi periode.
+     */
+    private static function grupLabaRugi($kategori, $dari, $sampai)
+    {
+        $akuns = Akun::where('kategori', $kategori)
+            ->where('is_induk', false)
+            ->orderBy('kode_akun')
+            ->get();
 
-        return view('pengurus.laporan.laba_rugi', compact(
-            'bulan',
-            'tahun',
-            'marginReceived',
-            'otherIncome',
-            'totalPendapatan',
-            'bebanOperasional',
-            'bebanAdministrasi',
-            'totalBeban',
-            'shuSebelumPajak',
-            'pajak',
-            'shuSetelahPajak'
-        ));
+        $groups = [];
+
+        foreach ($akuns as $a) {
+            $nilai = $a->saldoPeriode($dari, $sampai);
+
+            if (abs($nilai) < 0.01) {
+                continue;
+            }
+
+            $sub = $a->sub_kategori ?: 'Lainnya';
+
+            if (! isset($groups[$sub])) {
+                $groups[$sub] = ['nama' => $sub, 'items' => [], 'total' => 0];
+            }
+
+            $groups[$sub]['items'][] = ['akun' => $a, 'nilai' => $nilai];
+            $groups[$sub]['total'] += $nilai;
+        }
+
+        return $groups;
+    }
+
+    /**
+     * Hitung data neraca berbasis akun & jurnal pada satu tanggal.
+     * Dipakai oleh tampilan, cetak, dan export.
+     */
+    public static function dataNeraca($tanggal)
+    {
+        $aset = self::grupNeraca('aset', $tanggal);
+        $liabilitas = self::grupNeraca('liabilitas', $tanggal);
+        $ekuitas = self::grupNeraca('ekuitas', $tanggal);
+
+        $totalAset = $aset['total'];
+        $totalLiabilitas = $liabilitas['total'];
+        $totalEkuitasAkun = $ekuitas['total'];
+
+        // SHU tahun berjalan = laba rugi sejak awal tahun s/d tanggal neraca
+        $awalTahun = Carbon::parse($tanggal)->startOfYear()->format('Y-m-d');
+        $lr = self::dataLabaRugi($awalTahun, $tanggal);
+        $shuBerjalan = $lr['shu'];
+
+        // SHU tahun lalu = akumulasi laba rugi seluruh periode sebelum tahun ini
+        // (laba tahun-tahun sebelumnya yang belum ditutup ke ekuitas).
+        $akhirTahunLalu = Carbon::parse($tanggal)->startOfYear()->subDay()->format('Y-m-d');
+        $shuTahunLalu = self::dataLabaRugi('1970-01-01', $akhirTahunLalu)['shu'];
+
+        $totalEkuitas = $totalEkuitasAkun + $shuTahunLalu + $shuBerjalan;
+        $totalPasiva = $totalLiabilitas + $totalEkuitas;
+        $selisih = $totalAset - $totalPasiva;
+
+        return compact(
+            'aset',
+            'liabilitas',
+            'ekuitas',
+            'totalAset',
+            'totalLiabilitas',
+            'totalEkuitasAkun',
+            'shuTahunLalu',
+            'shuBerjalan',
+            'totalEkuitas',
+            'totalPasiva',
+            'selisih'
+        );
+    }
+
+    /**
+     * Kelompokkan akun neraca per sub kategori dengan kontribusi ke kategori.
+     * Akun kontra (saldo normal berlawanan) dikurangkan secara otomatis.
+     */
+    private static function grupNeraca($kategori, $tanggal)
+    {
+        $natural = $kategori === 'aset' ? 'debit' : 'kredit';
+
+        $akuns = Akun::where('kategori', $kategori)
+            ->where('is_induk', false)
+            ->orderBy('kode_akun')
+            ->get();
+
+        $groups = [];
+        $total = 0;
+
+        foreach ($akuns as $a) {
+            $saldo = $a->saldo($tanggal);
+            $kontribusi = ($a->tipe_normal === $natural) ? $saldo : -$saldo;
+
+            if (abs($kontribusi) < 0.01) {
+                continue;
+            }
+
+            $sub = $a->sub_kategori ?: 'Lainnya';
+
+            if (! isset($groups[$sub])) {
+                $groups[$sub] = ['nama' => $sub, 'items' => [], 'total' => 0];
+            }
+
+            $groups[$sub]['items'][] = ['akun' => $a, 'nilai' => $kontribusi];
+            $groups[$sub]['total'] += $kontribusi;
+            $total += $kontribusi;
+        }
+
+        return ['groups' => $groups, 'total' => $total];
     }
 
     /**
@@ -467,55 +566,9 @@ class LaporanController extends Controller
     {
         $tanggal = $request->get('tanggal', now()->format('Y-m-d'));
 
-        // Aset
-        // Kas - Total simpanan anggota
-        $totalSimpanan = $this->calculateTotalSimpanan($tanggal);
+        $data = self::dataNeraca($tanggal);
 
-        // Piutang anggota - Sisa pembiayaan yang belum dibayar
-        $totalPiutang = PengajuanPembiayaan::where('status', 'cair')
-            ->whereDate('tanggal_cair', '<=', $tanggal)
-            ->with('angsurans')
-            ->get()
-            ->sum(function($pengajuan) {
-                return $pengajuan->sisaTotal();
-            });
-
-        $totalAset = $totalSimpanan + $totalPiutang;
-
-        // Kewajiban
-        // Simpanan anggota (kewajiban koperasi kepada anggota)
-        $kewajibanSimpanan = $totalSimpanan;
-
-        // Beban lainnya (placeholder)
-        $kewajibanLainnya = 0;
-
-        $totalKewajiban = $kewajibanSimpanan + $kewajibanLainnya;
-
-        // Ekuitas
-        // Modal awal (placeholder)
-        $modalAwal = 0;
-
-        // SHU tahun berjalan
-        $shuBerjalan = $this->calculateSHUBerjalan($tanggal);
-
-        $totalEkuitas = $modalAwal + $shuBerjalan;
-
-        // Total kewajiban + ekuitas harus sama dengan total aset
-        $totalKewajibanEkuitas = $totalKewajiban + $totalEkuitas;
-
-        return view('pengurus.laporan.neraca', compact(
-            'tanggal',
-            'totalSimpanan',
-            'totalPiutang',
-            'totalAset',
-            'kewajibanSimpanan',
-            'kewajibanLainnya',
-            'totalKewajiban',
-            'modalAwal',
-            'shuBerjalan',
-            'totalEkuitas',
-            'totalKewajibanEkuitas'
-        ));
+        return view('pengurus.laporan.neraca', array_merge($data, compact('tanggal')));
     }
 
     /**
@@ -918,43 +971,12 @@ class LaporanController extends Controller
         $bulan = $request->get('bulan', now()->month);
         $tahun = $request->get('tahun', now()->year);
 
-        // Pendapatan - Margin dari pembiayaan yang dibayar
-        $marginReceived = Angsuran::whereMonth('tanggal_bayar', $bulan)
-            ->whereYear('tanggal_bayar', $tahun)
-            ->where('status', 'terbayar')
-            ->sum('jumlah_margin');
+        $dari = Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth()->format('Y-m-d');
+        $sampai = Carbon::createFromDate($tahun, $bulan, 1)->endOfMonth()->format('Y-m-d');
 
-        // Pendapatan lainnya (bisa ditambahkan nanti)
-        $otherIncome = 0;
+        $data = self::dataLabaRugi($dari, $sampai);
 
-        $totalPendapatan = $marginReceived + $otherIncome;
-
-        // Beban operasional (contoh, bisa disesuaikan)
-        $bebanOperasional = 0; // Placeholder
-        $bebanAdministrasi = 0; // Placeholder
-
-        $totalBeban = $bebanOperasional + $bebanAdministrasi;
-
-        // SHU sebelum pajak
-        $shuSebelumPajak = $totalPendapatan - $totalBeban;
-
-        // Pajak (jika ada, untuk koperasi biasanya ada keringanan)
-        $pajak = $shuSebelumPajak * 0.05; // Contoh 5%
-        $shuSetelahPajak = $shuSebelumPajak - $pajak;
-
-        return view('pengurus.laporan.print.laba_rugi', compact(
-            'bulan',
-            'tahun',
-            'marginReceived',
-            'otherIncome',
-            'totalPendapatan',
-            'bebanOperasional',
-            'bebanAdministrasi',
-            'totalBeban',
-            'shuSebelumPajak',
-            'pajak',
-            'shuSetelahPajak'
-        ));
+        return view('pengurus.laporan.print.laba_rugi', array_merge($data, compact('bulan', 'tahun')));
     }
 
     /**
@@ -964,47 +986,9 @@ class LaporanController extends Controller
     {
         $tanggal = $request->get('tanggal', now()->format('Y-m-d'));
 
-        // Aset
-        // Kas - Total simpanan anggota
-        $totalSimpanan = $this->calculateTotalSimpanan($tanggal);
+        $data = self::dataNeraca($tanggal);
 
-        // Piutang anggota - Sisa pembiayaan yang belum dibayar
-        $totalPiutang = PengajuanPembiayaan::where('status', 'cair')
-            ->whereDate('tanggal_cair', '<=', $tanggal)
-            ->with('angsurans')
-            ->get()
-            ->sum(function($pengajuan) {
-                return $pengajuan->sisaTotal();
-            });
-
-        $totalAset = $totalSimpanan + $totalPiutang;
-
-        // Kewajiban
-        // Simpanan anggota (kewajiban koperasi kepada anggota)
-        $kewajibanSimpanan = $totalSimpanan;
-
-        // Ekuitas
-        // Modal awal (contoh, bisa disesuaikan)
-        $modalAwal = 0; // Placeholder
-
-        // SHU berjalan
-        $shuBerjalan = $this->calculateSHUBerjalan($tanggal);
-
-        $totalEkuitas = $modalAwal + $shuBerjalan;
-
-        $totalKewajibanEkuitas = $kewajibanSimpanan + $totalEkuitas;
-
-        return view('pengurus.laporan.print.neraca', compact(
-            'tanggal',
-            'totalSimpanan',
-            'totalPiutang',
-            'totalAset',
-            'kewajibanSimpanan',
-            'modalAwal',
-            'shuBerjalan',
-            'totalEkuitas',
-            'totalKewajibanEkuitas'
-        ));
+        return view('pengurus.laporan.print.neraca', array_merge($data, compact('tanggal')));
     }
 
     /**

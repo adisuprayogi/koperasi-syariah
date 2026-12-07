@@ -94,6 +94,10 @@
                                             <i class="fas fa-hand-holding-usd mr-3 {{ request()->routeIs('pengurus.pembiayaan*') ? 'text-primary-300' : 'text-primary-400' }}"></i>
                                             Manajemen Pembiayaan
                                         </a>
+                                        <a href="{{ route('pengurus.akuntansi.jurnal.index') }}" class="{{ request()->routeIs('pengurus.akuntansi*') ? 'bg-primary-700 text-white' : 'text-primary-200 hover:bg-primary-700 hover:text-white' }} group flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-colors duration-200">
+                                            <i class="fas fa-book mr-3 {{ request()->routeIs('pengurus.akuntansi*') ? 'text-primary-300' : 'text-primary-400' }}"></i>
+                                            Akuntansi
+                                        </a>
                                         <a href="{{ route('pengurus.laporan.index') }}" class="{{ request()->routeIs('pengurus.laporan*') ? 'bg-primary-700 text-white' : 'text-primary-200 hover:bg-primary-700 hover:text-white' }} group flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-colors duration-200">
                                             <i class="fas fa-chart-bar mr-3 {{ request()->routeIs('pengurus.laporan*') ? 'text-primary-300' : 'text-primary-400' }}"></i>
                                             Laporan
@@ -350,6 +354,10 @@
                                 <a href="{{ route('pengurus.pembiayaan.index') }}" class="{{ request()->routeIs('pengurus.pembiayaan*') ? 'bg-primary-700 text-white' : 'text-primary-200 hover:bg-primary-700 hover:text-white' }} flex items-center px-3 py-2.5 rounded-lg transition-colors duration-200">
                                     <i class="fas fa-hand-holding-usd mr-3 text-sm {{ request()->routeIs('pengurus.pembiayaan*') ? 'text-primary-300' : 'text-primary-400' }}"></i>
                                     <span class="text-sm">Manajemen Pembiayaan</span>
+                                </a>
+                                <a href="{{ route('pengurus.akuntansi.jurnal.index') }}" class="{{ request()->routeIs('pengurus.akuntansi*') ? 'bg-primary-700 text-white' : 'text-primary-200 hover:bg-primary-700 hover:text-white' }} flex items-center px-3 py-2.5 rounded-lg transition-colors duration-200">
+                                    <i class="fas fa-book mr-3 text-sm {{ request()->routeIs('pengurus.akuntansi*') ? 'text-primary-300' : 'text-primary-400' }}"></i>
+                                    <span class="text-sm">Akuntansi</span>
                                 </a>
                                 <a href="{{ route('pengurus.laporan.index') }}" class="{{ request()->routeIs('pengurus.laporan*') ? 'bg-primary-700 text-white' : 'text-primary-200 hover:bg-primary-700 hover:text-white' }} flex items-center px-3 py-2.5 rounded-lg transition-colors duration-200">
                                     <i class="fas fa-chart-bar mr-3 text-sm {{ request()->routeIs('pengurus.laporan*') ? 'text-primary-300' : 'text-primary-400' }}"></i>

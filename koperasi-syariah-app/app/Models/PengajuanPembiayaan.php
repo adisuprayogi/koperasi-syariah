@@ -307,10 +307,13 @@ class PengajuanPembiayaan extends Model
 
     public function totalDibayar()
     {
-        // Hitung dari status terbayar/lunas_lebih_cepat (pakai jumlah_dibayar)
+        // Hitung dari status terbayar/lunas_lebih_cepat
+        // Fallback ke jumlah_angsuran jika jumlah_dibayar = 0 (data migrasi)
         $dariLunas = (float)$this->angsurans()
             ->whereIn('status', ['terbayar', 'lunas_lebih_cepat'])
-            ->sum('jumlah_dibayar');
+            ->selectRaw('COALESCE(NULLIF(jumlah_dibayar, 0), jumlah_angsuran) as bayar')
+            ->get()
+            ->sum('bayar');
 
         // Hitung dari partial_bayar - ambil SEMUA jumlah_dibayar (karena uang sudah dibayar)
         $dariPartial = (float)$this->angsurans()

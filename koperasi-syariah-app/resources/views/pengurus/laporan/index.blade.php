@@ -256,6 +256,62 @@
             </div>
         </div>
     </div>
+
+    <!-- Akuntansi -->
+    <div class="mt-10 mb-6">
+        <h2 class="text-2xl font-bold text-gray-900">Akuntansi</h2>
+        <p class="text-gray-600 mt-1">Kelola bagan akun dan jurnal yang menjadi sumber laporan Neraca & Laba Rugi</p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        <!-- Bagan Akun -->
+        <div class="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow">
+            <div class="p-4 sm:p-6">
+                <div class="flex items-center mb-3 sm:mb-4">
+                    <div class="p-2 sm:p-3 bg-amber-100 rounded-full">
+                        <i class="fas fa-list-ol text-amber-600 text-sm sm:text-xl"></i>
+                    </div>
+                    <h3 class="ml-3 sm:ml-4 text-base sm:text-lg font-semibold text-gray-900">Bagan Akun</h3>
+                </div>
+                <p class="text-gray-600 mb-3 sm:mb-4 text-sm">Daftar akun (CoA), tambah akun, dan atur status aktif/non-aktif</p>
+                <a href="{{ route('pengurus.akuntansi.akun.index') }}" class="block w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-2 px-3 sm:px-4 rounded-md text-center transition-colors text-sm">
+                    <i class="fas fa-arrow-right mr-1 sm:mr-2"></i>Kelola Akun
+                </a>
+            </div>
+        </div>
+
+        <!-- Jurnal Umum -->
+        <div class="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow">
+            <div class="p-4 sm:p-6">
+                <div class="flex items-center mb-3 sm:mb-4">
+                    <div class="p-2 sm:p-3 bg-blue-100 rounded-full">
+                        <i class="fas fa-book text-blue-600 text-sm sm:text-xl"></i>
+                    </div>
+                    <h3 class="ml-3 sm:ml-4 text-base sm:text-lg font-semibold text-gray-900">Jurnal Umum</h3>
+                </div>
+                <p class="text-gray-600 mb-3 sm:mb-4 text-sm">Input transaksi dengan kolom debit dan kredit</p>
+                <a href="{{ route('pengurus.akuntansi.jurnal.index') }}" class="block w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-3 sm:px-4 rounded-md text-center transition-colors text-sm">
+                    <i class="fas fa-arrow-right mr-1 sm:mr-2"></i>Buka Jurnal
+                </a>
+            </div>
+        </div>
+
+        <!-- Buku Besar -->
+        <div class="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow">
+            <div class="p-4 sm:p-6">
+                <div class="flex items-center mb-3 sm:mb-4">
+                    <div class="p-2 sm:p-3 bg-violet-100 rounded-full">
+                        <i class="fas fa-columns text-violet-600 text-sm sm:text-xl"></i>
+                    </div>
+                    <h3 class="ml-3 sm:ml-4 text-base sm:text-lg font-semibold text-gray-900">Buku Besar</h3>
+                </div>
+                <p class="text-gray-600 mb-3 sm:mb-4 text-sm">Mutasi dan saldo berjalan per akun</p>
+                <a href="{{ route('pengurus.akuntansi.buku-besar') }}" class="block w-full bg-violet-600 hover:bg-violet-700 text-white font-medium py-2 px-3 sm:px-4 rounded-md text-center transition-colors text-sm">
+                    <i class="fas fa-arrow-right mr-1 sm:mr-2"></i>Lihat Buku Besar
+                </a>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>

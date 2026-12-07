@@ -21,6 +21,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Carbon\Carbon;
+use App\Models\Koperasi;
+use Maatwebsite\Excel\Facades\Excel;
+use Barryvdh\DomPDF\Facade\Pdf;
+
+require_once app_path('Exports/PembiayaanExport.php');
 
 class PengurusController extends Controller
 {
@@ -792,6 +797,9 @@ class PengurusController extends Controller
                 'verified_by' => $pengurusId,
             ]);
 
+            // Posting jurnal otomatis (setoran/penarikan simpanan)
+            app(\App\Services\JurnalPostingService::class)->postSimpanan($transaksi);
+
             // Send notification to anggota about the transaction
             try {
                 $anggota = Anggota::find($request->anggota_id);
@@ -1123,6 +1131,9 @@ class PengurusController extends Controller
                 \Log::error('Failed to generate jadwal: ' . $e->getMessage());
             }
 
+            // Posting jurnal otomatis (pencairan pembiayaan)
+            app(\App\Services\JurnalPostingService::class)->postPencairan($pengajuan);
+
             // Send notification to anggota about disbursement
             try {
                 $anggota = Anggota::find($pengajuan->anggota_id);
@@ -1163,6 +1174,14 @@ class PengurusController extends Controller
             ->when($request->jenis_pembiayaan_id, function ($query, $jenisId) {
                 $query->where('jenis_pembiayaan_id', $jenisId);
             });
+
+        // Sync status for displayed items
+        $allPembiayaans = (clone $query)->get();
+        foreach ($allPembiayaans as $p) {
+            if ($p->status === 'cair') {
+                $this->checkLunas($p);
+            }
+        }
 
         // Get paginated results
         $pembiayaans = $query->orderBy('updated_at', 'desc')->paginate(10);
@@ -1220,6 +1239,12 @@ class PengurusController extends Controller
             'disbursedBy',
             'pencair'
         ])->findOrFail($id);
+
+        // Sync status if still cair
+        if ($pengajuan->status === 'cair') {
+            $this->checkLunas($pengajuan);
+            $pengajuan->refresh();
+        }
 
         // Hitung statistik angsuran
         $totalAngsuran = $pengajuan->angsurans->count();
@@ -1428,6 +1453,15 @@ class PengurusController extends Controller
                 'status' => 'completed',
                 'created_by' => auth()->id()
             ]);
+
+            // Posting jurnal otomatis (pembayaran angsuran: pokok + margin).
+            // Berbasis angsuran (self-reconciling) — mencerminkan total terbayar.
+            app(\App\Services\JurnalPostingService::class)->postAngsuran(
+                $angsuran,
+                null,
+                auth()->id(),
+                $request->tanggal_bayar
+            );
 
             // Send notification to anggota about installment payment
             try {
@@ -1904,5 +1938,49 @@ class PengurusController extends Controller
                 'message' => $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * Export pembiayaan to Excel
+     */
+    public function pembiayaanExportExcel(Request $request)
+    {
+        $filename = 'Laporan_Pembiayaan_' . \Carbon\Carbon::now()->format('Y-m-d_H-i-s') . '.xlsx';
+
+        return Excel::download(new \App\Exports\PembiayaanExport(
+            $request->get('search'),
+            $request->get('status'),
+            $request->get('jenis_pembiayaan_id')
+        ), $filename);
+    }
+
+    /**
+     * Export pembiayaan to PDF
+     */
+    public function pembiayaanExportPdf(Request $request)
+    {
+        set_time_limit(120);
+        ini_set('memory_limit', '256M');
+
+        $export = new \App\Exports\PembiayaanExport(
+            $request->get('search'),
+            $request->get('status'),
+            $request->get('jenis_pembiayaan_id')
+        );
+        $reflection = new \ReflectionMethod($export, 'getPembiayaanData');
+        $reflection->setAccessible(true);
+        $result = $reflection->invoke($export);
+
+        $koperasi = Koperasi::first();
+        $pdf = Pdf::loadView('exports.pembiayaan_pdf', [
+            'koperasi' => $koperasi,
+            'pembiayaanData' => $result['data'],
+            'totals' => $result['totals'],
+        ]);
+
+        $pdf->setPaper('A4', 'landscape');
+        $filename = 'Laporan_Pembiayaan_' . \Carbon\Carbon::now()->format('Y-m-d_H-i-s') . '.pdf';
+
+        return $pdf->stream($filename);
     }
 }

@@ -10,11 +10,24 @@
             <h1 class="text-3xl font-bold text-gray-900">Manajemen Pembiayaan</h1>
             <p class="text-gray-600 mt-2">Kelola pembiayaan yang telah dicairkan</p>
         </div>
-        <a href="{{ route('pengurus.dashboard') }}"
-           class="inline-flex items-center px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white font-medium rounded-lg transition-colors">
-            <i class="fas fa-arrow-left mr-2"></i>
-            Kembali
-        </a>
+        <div class="flex items-center gap-2">
+            <a href="{{ route('pengurus.pembiayaan.export.excel', request()->only(['search', 'status', 'jenis_pembiayaan_id'])) }}"
+               class="inline-flex items-center px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg transition-colors">
+                <i class="fas fa-file-excel mr-2"></i>
+                Excel
+            </a>
+            <a href="{{ route('pengurus.pembiayaan.export.pdf', request()->only(['search', 'status', 'jenis_pembiayaan_id'])) }}"
+               target="_blank"
+               class="inline-flex items-center px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-colors">
+                <i class="fas fa-file-pdf mr-2"></i>
+                PDF
+            </a>
+            <a href="{{ route('pengurus.dashboard') }}"
+               class="inline-flex items-center px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white font-medium rounded-lg transition-colors">
+                <i class="fas fa-arrow-left mr-2"></i>
+                Kembali
+            </a>
+        </div>
     </div>
 
     <!-- Statistics Cards -->
